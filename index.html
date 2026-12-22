@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Fourfold: 6×5 tic-tac-toe</title>
+  <meta name="description" content="Tic-tac-toe on a 6×5 board. Make lines of three and four to score. Play a friend or the computer.">
+  <meta property="og:title" content="Fourfold: 6×5 tic-tac-toe">
+  <meta property="og:description" content="Make lines of three and four to score. Play a friend or the computer.">
+  <meta name="theme-color" content="#c6cdcf">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <script>
+    // Before first paint, so a saved theme never flashes the wrong one.
+    try {
+      var t = JSON.parse(localStorage.getItem('fourfold') || '{}').theme
+      if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+      document.documentElement.dataset.theme = t
+    } catch (e) { document.documentElement.dataset.theme = 'light' }
+  </script>
+  <script type="module" src="/src/main.js"></script>
+</head>
+<body>
+  <canvas id="table" aria-hidden="true"></canvas>
+
+  <header>
+    <h1>Fourfold</h1>
+    <p class="rule">Three in a row scores&nbsp;1, four scores&nbsp;2, five scores&nbsp;3. Most points on a full board wins.</p>
+    <div class="toggles">
+      <button type="button" class="quiet" id="sound"></button>
+      <button type="button" class="quiet" id="theme"></button>
+    </div>
+  </header>
+
+  <main>
+    <div class="layout">
+      <section class="side side-x" aria-label="X score">
+        <svg class="glyph" viewBox="0 0 100 100" aria-hidden="true"></svg>
+        <ul class="tally" id="tally-x"></ul>
+        <output class="score" id="score-x">0</output>
+        <p class="name"><span id="name-x"></span><small id="games-x"></small></p>
+      </section>
+      <div class="stage" id="stage">
+        <div class="board" id="board" role="group" aria-label="Board, 5 rows of 6"></div>
+      </div>
+      <section class="side side-o" aria-label="O score">
+        <svg class="glyph" viewBox="0 0 100 100" aria-hidden="true"></svg>
+        <ul class="tally" id="tally-o"></ul>
+        <output class="score" id="score-o">0</output>
+        <p class="name"><span id="name-o"></span><small id="games-o"></small></p>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <p class="status" role="status"><span id="status"></span><small id="detail"></small></p>
+    <fieldset class="modes">
+      <legend>Opponent</legend>
+      <label><input type="radio" name="mode" value="friend"><span>Friend</span></label>
+      <label><input type="radio" name="mode" value="easy"><span>Easy</span></label>
+      <label><input type="radio" name="mode" value="medium"><span>Medium</span></label>
+      <label><input type="radio" name="mode" value="hard"><span>Hard</span></label>
+    </fieldset>
+    <div class="actions">
+      <button type="button" id="undo">Undo</button>
+      <button type="button" id="next">Restart</button>
+    </div>
+  </footer>
+  <noscript>Fourfold needs JavaScript to run.</noscript>
+</body>
+</html>
