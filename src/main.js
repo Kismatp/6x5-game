@@ -279,11 +279,8 @@ function replay(list, number) {
 // ---------- online ----------
 const ROOM_KEY = 'fourfold-room'
 const PROBLEMS = {
-  'not-found': 'No game with that code. Ask your friend for a new link.',
   full: 'That game already has two players.',
-  blocked: 'Could not reach your friend. Try another Wi-Fi or mobile data.',
   offline: 'Could not reach the online service. Check your internet and try again.',
-  unsupported: 'This browser does not support online play.',
 }
 const setHash = (code) => window.history.replaceState(null, '', code ? `#${code}` : location.pathname + location.search)
 const inviteLink = () => `${location.origin}${location.pathname}#${room.code}`
@@ -314,17 +311,17 @@ function enterRoom(role, code, old = null) {
   if (old && replay(old.cells, Number.isInteger(old.game) ? old.game : 0)) adoptGames(old.games)
   setHash(code)
   mine.link = openRoom({
-    role, code, token: mine.token, resumed: Boolean(old),
+    role, code, token: mine.token, resumed: Boolean(old), getState: snapshot,
     onState: (state, reason) => { if (room === mine) roomState(state, reason) },
     onMessage: (m) => { if (room === mine) roomMessage(m) },
   })
+  keepAwake()
   if (old) openGame()
   else render()
 }
 
 function roomState(state, reason) {
   if (state === 'failed') {
-    if (reason === 'code-taken' && screen === 'home') return enterRoom('host', randomCode())
     leaveRoom()
     kind = 'local'
     history = []
@@ -336,13 +333,13 @@ function roomState(state, reason) {
   }
   room.state = state
   if (state === 'connected') {
-    room.link.send({ t: 'state', ...snapshot() })
     playPoints(2, 0)
     if (screen === 'home') return openGame()
   }
   render()
 }
 
+const isCell = (c) => Number.isInteger(c) && c >= 0 && c < CELLS
 function adoptGames(g) {
   for (const p of ['x', 'o']) if (Number.isInteger(g?.[p]) && g[p] >= 0) games[p] = g[p]
 }
@@ -350,20 +347,17 @@ function adoptGames(g) {
 // Messages come from another person's browser, so each is checked before use.
 function roomMessage(m) {
   if (m.t === 'state') {
-    // After a dropped connection, whoever is further along brings the other up to date.
+    // Sent every couple of seconds. Whoever is further along brings the other up to date.
     const ahead = Number.isInteger(m.game) && Array.isArray(m.cells) &&
       (m.game > gameNo || (m.game === gameNo && m.cells.length > history.length))
-    if (ahead && replay(m.cells, m.game)) { adoptGames(m.games); render() }
+    if (!ahead) return
+    const oneMove = m.game === gameNo && m.cells.length === history.length + 1 && turn !== me()
+    if (oneMove && isCell(m.cells.at(-1))) placeMark(m.cells.at(-1))
+    else if (replay(m.cells, m.game)) { adoptGames(m.games); render() }
   } else if (m.t === 'move') {
-    if (m.game !== gameNo || m.n !== history.length) {
-      if (m.game > gameNo || m.n > history.length) room.link.send({ t: 'sync' })
-      return
-    }
-    if (turn !== me() && Number.isInteger(m.cell) && m.cell >= 0 && m.cell < CELLS) placeMark(m.cell)
+    if (m.game === gameNo && m.n === history.length && turn !== me() && isCell(m.cell)) placeMark(m.cell)
   } else if (m.t === 'next') {
     if (winner && m.game === gameNo + 1) newGame({ fromFriend: true })
-  } else if (m.t === 'sync') {
-    room.link.send({ t: 'state', ...snapshot() })
   } else if (m.t === 'bye') {
     const { link } = room
     room.state = 'left'
@@ -373,10 +367,23 @@ function roomMessage(m) {
   }
 }
 
+// Keep the screen on during an online game: a sleeping phone drops the connection.
+let wakeLock = null
+async function keepAwake() {
+  if (!room || document.hidden || wakeLock) return
+  try {
+    wakeLock = await navigator.wakeLock?.request('screen')
+    wakeLock?.addEventListener('release', () => { wakeLock = null })
+    if (!room) wakeLock?.release()
+  } catch { /* not allowed, for example on low battery */ }
+}
+document.addEventListener('visibilitychange', keepAwake)
+
 function leaveRoom() {
   if (!room) return
   room.link?.close()
   room = null
+  wakeLock?.release()
   forgetRoom()
 }
 
@@ -423,9 +430,12 @@ function renderHome() {
     const host = room.role === 'host'
     $('#lobby-title').textContent = host ? 'Invite your friend' : 'Joining game'
     $('#lobby-code').textContent = room.code
-    $('#lobby-note').textContent = !host ? 'Connecting to your friend.'
-      : room.state === 'waiting' ? 'Send them the link or the code. The game starts when they join, so keep this page open.'
-        : 'Setting up the game.'
+    $('#lobby-note').textContent = {
+      slow: 'Your internet connection is slow or dropping out. Still trying to go online.',
+      waiting: 'Send them the link or the code. After sending it, come back to this page: the game starts here when they join.',
+      searching: 'Looking for your friend.',
+      quiet: 'Your friend is not answering yet. Ask them to open their Fourfold page and check the code matches. Still trying.',
+    }[room.state] || 'Going online.'
     $('#share').hidden = !host
     $('#share').disabled = room.state !== 'waiting'
   }

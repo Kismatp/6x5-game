@@ -1,8 +1,8 @@
-// Online play: the two browsers talk directly over WebRTC. PeerJS's free public
-// server only introduces them, using the room code. No game data is stored anywhere.
+// Online rooms: who is here, who has left, and keeping both boards the same.
+// Each side repeats its full game every couple of seconds, so a lost message or
+// a phone that was asleep repairs itself without anyone doing anything.
+import { openBus } from './bus.js'
 
-const PREFIX = 'fourfold-6x5-'
-const VERSION = 1
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789' // no I, L, O, 0 or 1: easy to read aloud
 export const CODE_LENGTH = 5
 
@@ -12,137 +12,115 @@ export const cleanCode = (text) =>
   [...String(text).toUpperCase()].filter((c) => LETTERS.includes(c)).join('').slice(0, CODE_LENGTH)
 
 /**
- * Opens a room (role 'host') or enters one (role 'guest'), and keeps it alive.
- * onState receives: 'waiting' (host, nobody here yet), 'connected', 'lost'
- * (dropped, retrying by itself) or 'failed' with a reason.
+ * Opens a room (role 'host') or enters one (role 'guest').
+ * onState receives:
+ *   'slow'       still not online after a few seconds; keeps trying
+ *   'waiting'    host: room is open, nobody here yet
+ *   'searching'  guest: online, looking for the host
+ *   'quiet'      guest: the host has not answered for a while; still trying
+ *   'connected'
+ *   'lost'       the other player went silent; reconnects by itself
+ *   'failed'     with a reason: 'offline' or 'full'
  */
-export function openRoom({ role, code, token, resumed = false, onState, onMessage }) {
-  let peer = null
-  let conn = null
-  let guest = null // token of the player holding the second seat
-  let lastHeard = 0
-  let met = resumed // have the two players been connected before?
+export function openRoom({
+  role, code, token, resumed = false, getState, onState, onMessage,
+  makeBus = openBus, beatMs = 2000, silentMs = 16000, quietMs = 9000, slowMs = 8000, offlineMs = 60000,
+}) {
+  const startedAt = Date.now()
+  let partner = null // token of the other player
+  let met = resumed // have the two been connected before?
+  let linked = false
+  let heardAt = 0
+  let upAt = 0
+  let quiet = false
+  let slow = false
   let over = false
-  let idTries = 0
-  const timers = new Set()
-  const later = (fn, ms) => {
-    const t = setTimeout(() => { timers.delete(t); if (!over) fn() }, ms)
-    timers.add(t)
-  }
+  let serial = 0
+  const seen = new Set() // the same message arrives once per server
 
-  function finish() {
+  const post = (m) => bus.publish(JSON.stringify({ ...m, role, from: token, id: `${token}${startedAt}-${serial++}` }))
+  const beat = () => post({ t: 'state', with: partner, ...getState() })
+
+  const bus = makeBus(`fourfold-6x5/2/${code}`, {
+    onUp() {
+      if (over) return
+      if (!upAt) {
+        upAt = Date.now()
+        onState(met ? 'lost' : role === 'host' ? 'waiting' : 'searching')
+      }
+      if (!over) beat()
+    },
+    onText(raw) {
+      if (over || raw.length > 2000) return
+      let m
+      try { m = JSON.parse(raw) } catch { return }
+      if (!m || typeof m !== 'object' || typeof m.from !== 'string' || m.role === role || seen.has(m.id)) return
+      seen.add(m.id)
+      if (seen.size > 400) seen.delete(seen.values().next().value)
+
+      if (role === 'host') {
+        if (m.t === 'full') return
+        if (partner && m.from !== partner) {
+          // The seat is only free again once its player has gone silent.
+          if (Date.now() - heardAt < silentMs) return post({ t: 'full', to: m.from })
+          linked = false
+        }
+        if (m.t === 'bye' && m.from !== partner) return
+        partner = m.from
+      } else {
+        if (m.t === 'full') { if (m.to === token && !linked) fail('full'); return }
+        // The host names its guest in every message; until that is us, we are not in.
+        if (m.with !== token) return
+        partner = m.from
+      }
+      heardAt = Date.now()
+      if (!linked) {
+        linked = met = true
+        beat() // answer at once, so the other side connects without waiting
+        onState('connected')
+      }
+      if (!over) onMessage(m)
+    },
+  })
+
+  function tick() {
+    if (over) return
+    const now = Date.now()
+    bus.check()
+    if (linked && now - heardAt > silentMs) { linked = false; onState('lost') }
+    if (!upAt && !met) {
+      if (now - startedAt > offlineMs) return fail('offline')
+      if (!slow && now - startedAt > slowMs) { slow = true; onState('slow') }
+    }
+    if (role === 'guest' && upAt && !met && !quiet && now - upAt > quietMs) { quiet = true; onState('quiet') }
+    if (!over) beat()
+  }
+  const timer = setInterval(tick, beatMs)
+
+  // Phones freeze pages in the background; catch up the moment we are back.
+  const wake = () => { if (!over && !globalThis.document?.hidden) { bus.check(true); tick() } }
+  globalThis.document?.addEventListener('visibilitychange', wake)
+  globalThis.window?.addEventListener('online', wake)
+
+  function stop() {
     over = true
-    timers.forEach(clearTimeout)
-    clearInterval(heartbeat)
-    peer?.destroy()
+    clearInterval(timer)
+    globalThis.document?.removeEventListener('visibilitychange', wake)
+    globalThis.window?.removeEventListener('online', wake)
   }
   function fail(reason) {
-    if (over) return
-    finish()
+    stop()
+    bus.close()
     onState('failed', reason)
   }
 
-  async function start() {
-    let Peer
-    try { ({ Peer } = await import('peerjs')) } catch { return fail('offline') }
-    if (over) return
-    if (!Peer) return fail('unsupported')
-    const mine = role === 'host' ? new Peer(PREFIX + code, { debug: 0 }) : new Peer({ debug: 0 })
-    peer = mine
-    let opened = false
-    later(() => { if (!opened && peer === mine) { met ? restart() : fail('offline') } }, 15000)
-    mine.on('open', () => {
-      opened = true
-      if (role === 'guest') { if (!conn) dial() } else if (!conn) onState(met ? 'lost' : 'waiting')
-    })
-    mine.on('connection', (c) => (role === 'host' ? seat(c) : c.close()))
-    mine.on('disconnected', () => later(() => {
-      if (peer === mine && !mine.destroyed && mine.disconnected) mine.reconnect()
-    }, 2000))
-    mine.on('error', ({ type }) => {
-      if (over || peer !== mine) return
-      if (type === 'peer-unavailable') return met ? drop() : fail('not-found')
-      if (type === 'browser-incompatible') return fail('unsupported')
-      if (type === 'unavailable-id') {
-        // After a reload the server may hold our old seat for a little while.
-        return met && ++idTries < 20 ? later(restart, 3000) : fail('code-taken')
-      }
-      if (!opened) return met ? later(restart, 3000) : fail('offline')
-      if (mine.destroyed) later(restart, 2000)
-    })
-  }
-  function restart() {
-    const old = peer
-    peer = null
-    old?.destroy()
-    start()
-  }
-
-  function dial() {
-    if (conn || !peer) return
-    if (peer.destroyed) return restart()
-    if (peer.disconnected) { peer.reconnect(); return later(dial, 2500) }
-    const c = peer.connect(PREFIX + code, { reliable: true, metadata: { token, version: VERSION } })
-    if (!c) return later(dial, 2500)
-    wire(c)
-    later(() => { if (conn === c && !c.open) { met ? drop() : fail('blocked') } }, 20000)
-  }
-
-  function seat(c) {
-    const id = c.metadata?.token
-    if (c.metadata?.version !== VERSION || (conn?.open && id !== guest)) {
-      c.on('open', () => { c.send({ t: 'full' }); setTimeout(() => c.close(), 800) })
-      return
-    }
-    guest = id
-    const old = conn
-    wire(c)
-    old?.close()
-  }
-
-  function wire(c) {
-    conn = c
-    c.on('open', () => {
-      if (c !== conn || over) return
-      met = true
-      lastHeard = Date.now()
-      onState('connected')
-    })
-    c.on('data', (m) => {
-      if (c !== conn || over || !m || typeof m !== 'object') return
-      lastHeard = Date.now()
-      if (m.t === 'full') fail('full')
-      else if (m.t !== 'ping') onMessage(m)
-    })
-    c.on('close', () => { if (c === conn) drop() })
-    c.on('error', () => { if (c === conn) drop() })
-  }
-  function drop() {
-    if (over) return
-    const old = conn
-    conn = null
-    old?.close()
-    if (met) onState('lost')
-    if (role === 'guest') later(dial, 2500)
-  }
-
-  // A vanished phone does not say goodbye, so silence counts as leaving.
-  const heartbeat = setInterval(() => {
-    if (!conn?.open) return
-    conn.send({ t: 'ping' })
-    if (Date.now() - lastHeard > 9000) drop()
-  }, 2000)
-
-  start()
   return {
-    send: (m) => { if (conn?.open) conn.send(m) },
+    send: (m) => { if (!over) post({ ...m, with: partner }) },
     close: () => {
       if (over) return
-      if (conn?.open) conn.send({ t: 'bye' })
-      over = true
-      timers.forEach(clearTimeout)
-      clearInterval(heartbeat)
-      setTimeout(() => peer?.destroy(), 300) // let the goodbye leave first
+      if (partner) post({ t: 'bye', with: partner })
+      stop()
+      setTimeout(() => bus.close(), 400) // let the goodbye leave first
     },
   }
 }

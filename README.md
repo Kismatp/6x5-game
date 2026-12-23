@@ -15,10 +15,13 @@ Play a friend on the same screen or online, or the computer at three levels.
 
 ## Online play
 
-One player creates a game and sends the link or the five-character code. The two
-browsers then connect directly (WebRTC). [PeerJS](https://peerjs.com)'s free public
-server introduces them, so there is nothing to host and no account needed. If a
-connection drops, both sides reconnect and the game carries on.
+One player creates a game and sends the link or the five-character code. Moves
+travel through free public MQTT servers (EMQX, HiveMQ and Mosquitto, all three at
+once), so there is nothing to host and no account needed. If a connection drops,
+both sides reconnect and the game carries on.
+
+These servers are public and meant for light use. Only moves and scores are sent,
+never anything personal. To use your own server, change the list in `src/bus.js`.
 
 ## Run it
 
@@ -47,7 +50,8 @@ Arrow keys move around the board, Enter places a mark, U undoes, N starts a new 
 | `src/main.js` | Game flow, input and the scoreboard |
 | `src/scene.js` | The 3D board, pieces, lighting and camera (three.js) |
 | `src/style.css` | Page layout and colours |
-| `src/net.js` | Online rooms: connecting, reconnecting, heartbeat |
+| `src/net.js` | Online rooms: joining, reconnecting, keeping boards the same |
+| `src/bus.js` | Message channel over the public servers |
 | `src/sound.js` | Synthesised sound effects |
 
 Without WebGL the game falls back to a flat board with the same rules.
