@@ -1,7 +1,7 @@
 # Fourfold
 
 Tic-tac-toe on a 6×5 board, played for points on a 3D table.
-Play a friend on the same screen, or the computer at three levels.
+Play a friend on the same screen or online, or the computer at three levels.
 
 ## Rules
 
@@ -12,6 +12,13 @@ Play a friend on the same screen, or the computer at three levels.
 - One piece can score in several directions at once.
 - The game ends when all 30 boxes are full. Most points wins.
 - The starting player swaps every game.
+
+## Online play
+
+One player creates a game and sends the link or the five-character code. The two
+browsers then connect directly (WebRTC). [PeerJS](https://peerjs.com)'s free public
+server introduces them, so there is nothing to host and no account needed. If a
+connection drops, both sides reconnect and the game carries on.
 
 ## Run it
 
@@ -40,6 +47,7 @@ Arrow keys move around the board, Enter places a mark, U undoes, N starts a new 
 | `src/main.js` | Game flow, input and the scoreboard |
 | `src/scene.js` | The 3D board, pieces, lighting and camera (three.js) |
 | `src/style.css` | Page layout and colours |
+| `src/net.js` | Online rooms: connecting, reconnecting, heartbeat |
 | `src/sound.js` | Synthesised sound effects |
 
 Without WebGL the game falls back to a flat board with the same rules.

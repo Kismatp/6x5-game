@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Fourfold: 6×5 tic-tac-toe</title>
-  <meta name="description" content="Tic-tac-toe on a 6×5 board. Make lines of three and four to score. Play a friend or the computer.">
+  <meta name="description" content="Tic-tac-toe on a 6×5 board. Make lines of three and four to score. Play a friend on one screen or online, or the computer.">
   <meta property="og:title" content="Fourfold: 6×5 tic-tac-toe">
   <meta property="og:description" content="Make lines of three and four to score. Play a friend or the computer.">
   <meta name="theme-color" content="#c6cdcf">
@@ -33,6 +33,46 @@
 
   <main>
     <div class="layout">
+      <section class="home" id="home" aria-label="Choose how to play">
+        <div id="menu">
+          <button type="button" class="resume" id="resume" hidden>Continue your game</button>
+          <div class="way">
+            <h2>Same screen</h2>
+            <p>Two players, one device.</p>
+            <div class="picks"><button type="button" id="play-local">Play</button></div>
+          </div>
+          <div class="way">
+            <h2>Computer</h2>
+            <p>You are X. Pick how hard it plays.</p>
+            <div class="picks">
+              <button type="button" data-level="easy">Easy</button>
+              <button type="button" data-level="medium">Medium</button>
+              <button type="button" data-level="hard">Hard</button>
+            </div>
+          </div>
+          <div class="way">
+            <h2>Online</h2>
+            <p>Play a friend on another phone or computer.</p>
+            <div class="picks">
+              <button type="button" id="create">Create a game</button>
+              <form id="join">
+                <input id="code" name="code" aria-label="Game code" placeholder="Code" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false">
+                <button type="submit">Join</button>
+              </form>
+            </div>
+            <p class="problem" id="problem" role="alert"></p>
+          </div>
+        </div>
+        <div id="lobby" hidden>
+          <h2 id="lobby-title"></h2>
+          <output class="code" id="lobby-code"></output>
+          <p id="lobby-note" role="status"></p>
+          <div class="picks">
+            <button type="button" class="main" id="share">Copy invite link</button>
+            <button type="button" id="cancel">Cancel</button>
+          </div>
+        </div>
+      </section>
       <section class="side side-x" aria-label="X score">
         <svg class="glyph" viewBox="0 0 100 100" aria-hidden="true"></svg>
         <ul class="tally" id="tally-x"></ul>
@@ -53,14 +93,8 @@
 
   <footer>
     <p class="status" role="status"><span id="status"></span><small id="detail"></small></p>
-    <fieldset class="modes">
-      <legend>Opponent</legend>
-      <label><input type="radio" name="mode" value="friend"><span>Friend</span></label>
-      <label><input type="radio" name="mode" value="easy"><span>Easy</span></label>
-      <label><input type="radio" name="mode" value="medium"><span>Medium</span></label>
-      <label><input type="radio" name="mode" value="hard"><span>Hard</span></label>
-    </fieldset>
     <div class="actions">
+      <button type="button" id="home-button">Menu</button>
       <button type="button" id="undo">Undo</button>
       <button type="button" id="next">Restart</button>
     </div>

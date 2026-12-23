@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@fontsource-variable/saira": "^5.3.1",
+    "peerjs": "^1.5.5",
     "three": "^0.188.0"
   }
 }

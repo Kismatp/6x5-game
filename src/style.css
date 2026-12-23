@@ -140,20 +140,49 @@ main { container-type: size; display: grid; place-items: center; min-height: 270
   100% { opacity: 0; transform: translate(-50%, -165%); }
 }
 
+/* ---------- home screen: same table, a menu plate beside the board ---------- */
+[hidden] { display: none !important; }
+[data-screen='game'] .home, :root:not([data-screen='game']) :is(.side, footer) { display: none; }
+:root:not([data-screen='game']) .layout {
+  width: min(100cqw, 1500px);
+  grid-template: minmax(0, 1fr) / minmax(330px, 27rem) minmax(0, 1fr);
+}
+.home {
+  max-height: 100%;
+  overflow: auto;
+  padding: clamp(4px, 1.4cqh, 14px) clamp(18px, 2.4cqw, 30px);
+  background: var(--plate);
+  color: var(--on-plate);
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 #ffffff2e, inset 0 -2px 0 #0006, 3px 5px 5px #0004, 9px 16px 26px #0004;
+}
+.way { padding: clamp(10px, 2.4cqh, 24px) 0; }
+.way + .way { border-top: 2px solid #ffffff1c; }
+.home h2 { font-size: clamp(1.25rem, 1.1rem + .6vw, 1.6rem); font-weight: 750; line-height: 1.15; }
+.home p { margin-top: 2px; opacity: .85; }
+.picks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: clamp(8px, 1.6cqh, 14px); }
+.home button, .home input { min-height: 46px; border: 0; border-radius: 6px; font: inherit; font-weight: 650; color: inherit; }
+.home button { flex: 1; padding: 0 16px; background: #343c43; white-space: nowrap; transition: background .15s, color .15s; }
+.home button:hover:not(:disabled) { background: var(--on-plate); color: var(--plate); }
+.home button:active:not(:disabled) { transform: translateY(1px); }
+.home button:disabled { opacity: .5; cursor: default; }
+.home .resume, .home .main { background: var(--o); color: #14171a; }
+.resume { width: 100%; margin-top: 12px; }
+#join { display: flex; flex: 1.3; min-width: 170px; }
+#code { width: 100%; min-width: 0; padding: 0 12px; background: #050607; border-radius: 6px 0 0 6px; box-shadow: inset 0 0 0 2px #343c43; text-transform: uppercase; }
+#code::placeholder { color: #a7b0b5; text-transform: none; }
+#code:focus-visible { outline-offset: -3px; }
+#join button { flex: none; border-radius: 0 6px 6px 0; }
+.home .problem { color: #ff9478; opacity: 1; font-weight: 600; }
+.problem:empty { display: none; }
+#lobby { padding: 18px 0; }
+.code { display: block; margin: .12em 0; font-size: clamp(3rem, 2rem + 4vw, 4.6rem); font-weight: 700; font-stretch: 85%; line-height: 1.1; letter-spacing: .06em; color: var(--o); user-select: all; }
+
 /* ---------- footer ---------- */
-footer { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 12px clamp(16px, 3vw, 40px); }
+footer { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px clamp(16px, 3vw, 40px); }
 .status { font-size: clamp(1.15rem, 1rem + .9vw, 1.7rem); font-weight: 700; line-height: 1.15; }
 .status { min-width: 0; }
 .status small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-top: 2px; min-height: 1.3em; font-size: 1rem; font-weight: 500; line-height: 1.3; }
-
-.modes { display: flex; border: 0; padding: 0; min-width: 0; border-radius: 6px; box-shadow: inset 0 0 0 2px var(--text); transition: box-shadow .3s; }
-.modes legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.modes label { position: relative; flex: 1; cursor: pointer; }
-.modes input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; margin: 0; }
-.modes span { display: grid; place-items: center; min-height: 46px; padding: 0 clamp(10px, 1.4vw, 18px); border-radius: 6px; }
-.modes label:hover span { text-decoration: underline 2px; text-underline-offset: 5px; }
-.modes input:checked + span { background: var(--text); color: var(--page); text-decoration: none; }
-.modes input:focus-visible + span { outline: 3px solid var(--text); outline-offset: 3px; }
 
 .actions { display: flex; gap: 8px; }
 .actions button { min-height: 46px; padding: 0 18px; border: 0; border-radius: 6px; background: none; box-shadow: inset 0 0 0 2px var(--text); font-weight: 600; white-space: nowrap; transition: background .15s, color .15s, opacity .15s; }
@@ -181,18 +210,20 @@ footer { display: grid; grid-template-columns: 1fr auto auto; align-items: cente
   .name { margin: 0; font-size: clamp(.9rem, calc(var(--plate-w) * .16), 1.4rem); }
   .side { justify-content: flex-start; }
 }
-@media (max-width: 860px) {
-  footer { grid-template-columns: 1fr auto; }
-  .status { grid-column: 1 / -1; }
-}
 @media (max-width: 760px) {
   header { flex-wrap: wrap; }
   .rule { order: 1; width: 100%; font-size: .95rem; }
 }
 @media (max-width: 540px) {
   footer { grid-template-columns: 1fr; }
-  .actions button { flex: 1; }
+  .actions button { flex: 1; padding: 0 8px; }
+  #next { min-width: 0; }
   .status small { font-size: .95rem; }
+}
+@media (max-aspect-ratio: 1/1) {
+  :root:not([data-screen='game']) .layout { width: 100%; height: 100%; max-width: 620px; grid-template: minmax(96px, 1fr) auto / minmax(0, 1fr); }
+  :root:not([data-screen='game']) .stage { grid-area: 1 / 1; }
+  .home { grid-area: 2 / 1; }
 }
 /* Tall screens have room for the points breakdown under each score. */
 @media (max-aspect-ratio: 1/1) and (min-height: 700px) {
@@ -201,6 +232,12 @@ footer { display: grid; grid-template-columns: 1fr auto auto; align-items: cente
   .tally { height: calc(var(--tally) - 8px); }
 }
 @media (max-aspect-ratio: 1/1) and (max-height: 699px) { .tally { display: none; } }
+/* Short screens: each way to play becomes a compact row. */
+@media (max-height: 700px) {
+  .way { padding: 9px 0; }
+  .way p:not(.problem) { display: none; }
+  .home button, .home input { min-height: 42px; }
+}
 /* Phone held sideways: every pixel of height goes to the board. */
 @media (max-height: 480px) and (min-aspect-ratio: 1/1) {
   body { gap: 4px; padding-top: 6px; padding-bottom: 8px; }
@@ -208,10 +245,10 @@ footer { display: grid; grid-template-columns: 1fr auto auto; align-items: cente
   header { flex-wrap: nowrap; }
   .rule { order: 0; width: auto; font-size: .85rem; }
   .quiet { padding: 6px 0; }
-  footer { grid-template-columns: 1fr auto auto; gap: 12px; }
+  footer { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
   .status { grid-column: auto; font-size: 1.05rem; }
   .status small { margin: 0; font-size: .85rem; }
-  .modes span, .actions button { min-height: 40px; padding: 0 10px; }
+  .actions button { min-height: 40px; padding: 0 10px; }
   #next { min-width: 6.4em; }
   .glyph { position: absolute; right: 12px; bottom: 12px; width: 26px; margin: 0; }
   .tally { margin: 0; line-height: 1.2; }
